@@ -257,6 +257,7 @@ export const SocketEvents = {
   BOARD_GUEST_REMOVED: "board:guest-removed",
   COMMENT_ADDED: "comment:added",
   NOTIFICATION_CREATED: "notification:created",
+  ONBOARDING_UPDATED: "onboarding:updated",
   NOTIFICATION_UPDATED: "notification:updated",
   BOARD_PRESENCE_UPDATED: "board:presence-updated",
 } as const;
@@ -352,4 +353,32 @@ export interface InvitePreview {
   snoozedUntil?: string;
   isDirectInvite: boolean;
   permissions?: CardPermissions;
+}
+
+/**
+ * The onboarding checklist's steps, in display order. Each one is marked
+ * complete SERVER-SIDE by the controller that performs the real action
+ * (see apps/api/src/lib/onboarding.ts) — never by the client claiming it
+ * did something — so a step can only tick off if the action truly happened.
+ */
+export const ONBOARDING_STEPS = [
+  "create_board",
+  "add_card",
+  "move_card",
+  "add_comment",
+  "invite_teammate",
+] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+/**
+ * `active` is false for accounts that predate onboarding (nothing is shown
+ * to them) and stays true for new accounts until every step is done or the
+ * user dismisses the checklist.
+ */
+export interface OnboardingState {
+  active: boolean;
+  dismissed: boolean;
+  completedSteps: OnboardingStep[];
+  /** Board id of the seeded "Welcome" board, so the checklist can link to it. */
+  sampleBoardId?: string;
 }

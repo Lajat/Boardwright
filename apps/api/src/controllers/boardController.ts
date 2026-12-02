@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { markOnboardingStep } from "../lib/onboarding";
 import { Types } from "mongoose";
 import { BoardModel } from "../models/Board";
 import { WorkspaceModel } from "../models/Workspace";
@@ -64,6 +65,7 @@ export async function createBoard(req: Request, res: Response) {
   });
   const boardResponse = toBoardResponse(board);
   req.app.get("io").to(`workspace:${workspaceId}`).emit(SocketEvents.BOARD_CREATED, boardResponse);
+  markOnboardingStep(req.app.get("io"), req.userId!, "create_board");
   res.status(201).json(boardResponse);
 }
 
@@ -451,6 +453,7 @@ export async function addBoardGuest(req: Request, res: Response) {
     canEditCards: !!canEdit,
     canDeleteCards: !!canDelete,
   });
+  markOnboardingStep(req.app.get("io"), req.userId!, "invite_teammate");
   const notification = await createNotification(userToAdd._id.toString(), {
     type: "board_invite",
     title: "Board invitation",

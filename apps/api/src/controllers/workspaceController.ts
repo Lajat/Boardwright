@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { markOnboardingStep } from "../lib/onboarding";
 import crypto from "crypto";
 import { Types } from "mongoose";
 import { WorkspaceModel } from "../models/Workspace";
@@ -392,6 +393,7 @@ export async function addMember(req: Request, res: Response) {
     inviterId: req.userId,
     recipientId: userToAdd._id,
   });
+  markOnboardingStep(req.app.get("io"), req.userId!, "invite_teammate");
   const notification = await createNotification(userToAdd._id.toString(), {
     type: "workspace_invite",
     title: "Workspace invitation",

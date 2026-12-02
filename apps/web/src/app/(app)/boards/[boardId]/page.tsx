@@ -102,6 +102,7 @@ export default function BoardPage() {
   const [newListTitle, setNewListTitle] = useState("");
   const [isAddingList, setIsAddingList] = useState(false);
   const [isSubmittingList, setIsSubmittingList] = useState(false);
+  const [isApplyingTemplate, setIsApplyingTemplate] = useState(false);
   const [listTitleError, setListTitleError] = useState<string | null>(null);
   const createListInFlight = useRef(false);
   const [activeCard, setActiveCard] = useState<Card | null>(null);
@@ -765,6 +766,36 @@ export default function BoardPage() {
     }
   }
 
+  /**
+   * One-click starter for an empty board: creates To Do / Doing / Done in
+   * order. Sequential on purpose (not Promise.all) — each list appends to
+   * the board's listOrder on the server, so parallel requests could land
+   * in any order and give a shuffled board. Shares createListInFlight
+   * with handleCreateList so the two can't run at once.
+   */
+  async function handleUseTemplate() {
+    if (createListInFlight.current) return;
+    createListInFlight.current = true;
+    setIsApplyingTemplate(true);
+    try {
+      for (const title of ["To Do", "Doing", "Done"]) {
+        const created = await apiFetch<List>(`/boards/${boardId}/lists`, {
+          method: "POST",
+          accessToken,
+          body: { title },
+        });
+        setLists((prev) =>
+          prev.some((l) => l.id === created.id) ? prev : [...prev, { ...created, cardOrder: [] }]
+        );
+      }
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : "Failed to create lists", "error");
+    } finally {
+      createListInFlight.current = false;
+      setIsApplyingTemplate(false);
+    }
+  }
+
   async function handleRenameList(listId: string, title: string) {
     try {
       await apiFetch<List>(`/boards/${boardId}/lists/${listId}`, {
@@ -1401,6 +1432,39 @@ export default function BoardPage() {
                 hasActiveFilters={hasActiveFilters}
               />
             ))}
+
+            {lists.length === 0 && !isAddingList && (
+              <div className="mx-auto mt-8 w-full max-w-md animate-[toast-in_0.3s_ease-out_both] rounded-xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center motion-reduce:animate-none">
+                <p className="text-sm font-medium text-slate-700">This board is empty</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  A board is made of lists: columns like To Do, Doing and Done. Each list holds cards.
+                </p>
+                {myPermissions.canAdd ? (
+                  <div className="mt-5 flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleUseTemplate}
+                      disabled={isApplyingTemplate}
+                      className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-60"
+                    >
+                      {isApplyingTemplate ? "Creating lists..." : "Start with To Do, Doing, Done"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingList(true)}
+                      disabled={isApplyingTemplate}
+                      className="text-sm font-medium text-brand-600 hover:text-brand-700 disabled:opacity-60"
+                    >
+                      or add your own list
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-4 text-xs text-slate-400">
+                    You don&apos;t have permission to add lists to this board.
+                  </p>
+                )}
+              </div>
+            )}
 
             {myPermissions.canAdd && isAddingList && (
             <div className="board-column-snap w-[85vw] shrink-0 sm:w-72">

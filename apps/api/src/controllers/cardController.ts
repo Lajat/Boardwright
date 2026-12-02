@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { markOnboardingStep } from "../lib/onboarding";
 import { Types } from "mongoose";
 import { CardModel } from "../models/Card";
 import { ListModel } from "../models/List";
@@ -151,6 +152,7 @@ export async function createCard(req: Request, res: Response) {
   // card in its own state from the HTTP response below, so this event is
   // really for OTHER open tabs/browsers.
   req.app.get("io").to(`board:${list.boardId}`).emit(SocketEvents.CARD_CREATED, cardResponse);
+  markOnboardingStep(req.app.get("io"), req.userId!, "add_card");
 
   res.status(201).json(cardResponse);
 }
@@ -403,6 +405,7 @@ export async function moveCard(req: Request, res: Response) {
       newIndex,
       movedBy: req.userId,
     });
+    markOnboardingStep(req.app.get("io"), req.userId!, "move_card");
 
     res.json(toCardResponse(updatedCard));
   });
