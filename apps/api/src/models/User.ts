@@ -30,14 +30,33 @@ export interface UserDocument extends Document {
   // a reset immediately kills every session that existed before it —
   // JWTs are otherwise stateless and would stay valid until they expire.
   tokenVersion: number;
+  // Present only on accounts created after onboarding shipped — an absent
+  // field means "predates it, show nothing", not "not started".
+  onboarding?: {
+    active: boolean;
+    dismissed: boolean;
+    completedSteps: string[];
+    sampleBoardId?: string;
+  };
   createdAt: Date;
 }
+
+const onboardingSchema = new Schema(
+  {
+    active: { type: Boolean, default: true },
+    dismissed: { type: Boolean, default: false },
+    completedSteps: { type: [String], default: [] },
+    sampleBoardId: { type: String },
+  },
+  { _id: false }
+);
 
 const userSchema = new Schema<UserDocument>({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   passwordHash: { type: String, required: true },
   displayName: { type: String, required: true, trim: true },
   avatarUrl: { type: String },
+  onboarding: { type: onboardingSchema },
   resetTokenHash: { type: String, index: true, sparse: true },
   resetTokenExpiresAt: { type: Date },
   tokenVersion: { type: Number, default: 0 },

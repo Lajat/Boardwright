@@ -16,6 +16,7 @@ import listRoutes from "./routes/listRoutes";
 import cardRoutes from "./routes/cardRoutes";
 import commentRoutes from "./routes/commentRoutes";
 import notificationRoutes from "./routes/notificationRoutes";
+import onboardingRoutes from "./routes/onboardingRoutes";
 import invitationRoutes from "./routes/invitationRoutes";
 import { isSessionCurrent } from "./lib/session";
 
@@ -57,6 +58,7 @@ app.use(listRoutes);
 app.use(cardRoutes);
 app.use(commentRoutes);
 app.use(notificationRoutes);
+app.use(onboardingRoutes);
 
 // Socket.io needs the raw http.Server, not the Express app directly, so it
 // can upgrade HTTP connections to WebSocket connections.

@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { markOnboardingStep } from "../lib/onboarding";
 import { CommentModel } from "../models/Comment";
 import { CardModel } from "../models/Card";
 import { ListModel } from "../models/List";
@@ -103,6 +104,7 @@ export async function createComment(req: Request, res: Response) {
   const list = await ListModel.findById(card.listId);
   if (list) {
     req.app.get("io").to(`board:${list.boardId}`).emit(SocketEvents.COMMENT_ADDED, responseBody);
+    markOnboardingStep(req.app.get("io"), req.userId!, "add_comment");
   }
 
   res.status(201).json(responseBody);

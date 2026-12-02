@@ -13,6 +13,7 @@ import { SIDEBAR_SYNC_EVENT, type SidebarSyncDetail } from "@/lib/sidebarSync";
 import { APP_NAME } from "@/lib/constants";
 import { avatarColorFor, initialsFor } from "@/lib/avatar";
 import { Logo } from "./Logo";
+import { OnboardingChecklist } from "@/components/OnboardingChecklist";
 import {
   FolderIcon,
   ChevronDownIcon,
@@ -673,6 +674,8 @@ export function Sidebar() {
           )}
 
         </nav>
+
+        <OnboardingChecklist collapsed={isEffectivelyCollapsed} onNavigate={() => setIsMobileOpen(false)} />
 
         <div className="space-y-1 border-t border-slate-100 p-2">
           <Link

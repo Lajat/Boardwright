@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { seedWelcomeWorkspace } from "../lib/onboarding";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
@@ -148,6 +149,16 @@ export async function signup(req: Request, res: Response) {
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
   const user = await UserModel.create({ email, passwordHash, displayName });
+
+  // Give every new account a welcome workspace whose cards teach the app by
+  // being used. Best-effort by design: a seeding failure must never block
+  // someone from signing up, so it's logged and swallowed.
+  try {
+    await seedWelcomeWorkspace(user._id.toString());
+  } catch (err) {
+    console.error("[onboarding] failed to seed welcome workspace:", err);
+  }
+
 
   const { accessToken, refreshToken } = issueTokens(user._id.toString(), user.tokenVersion ?? 0, newSessionId());
   setAuthCookies(res, accessToken, refreshToken);
