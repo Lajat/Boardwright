@@ -382,3 +382,106 @@ export interface OnboardingState {
   /** Board id of the seeded "Welcome" board, so the checklist can link to it. */
   sampleBoardId?: string;
 }
+
+/** One topic in the in-app help guide — used by the command palette's search and as the only source the AI assistant is allowed to answer from. */
+export interface HelpArticle {
+  id: string;
+  title: string;
+  /** Extra search terms and synonyms so "share" or "teammate" finds the invite topic. */
+  keywords: string[];
+  answer: string;
+}
+
+/**
+ * The help guide. Kept here (not in the web app) so the palette and the
+ * assistant's system prompt are built from the exact same text and can't
+ * drift apart. Every claim below should describe what the app actually
+ * does — if behavior changes, change it here too.
+ */
+export const HELP_ARTICLES: HelpArticle[] = [
+  {
+    id: "invite-teammate",
+    title: "Invite someone to a workspace",
+    keywords: ["invite", "add", "share", "teammate", "member", "collaborator", "email", "link", "join"],
+    answer:
+      "Open the workspace's Members panel. You can copy the invite link and send it (anyone who opens it can join, and Regenerate link invalidates the old one), or type their email under Invite by email. They get a notification. Workspace members can see every board in the workspace.",
+  },
+  {
+    id: "board-guest",
+    title: "Give someone access to just one board",
+    keywords: ["guest", "single", "one", "board", "limited", "viewer", "contributor", "external", "client", "share"],
+    answer:
+      "Open the board's members panel and invite them by email. They become a guest who can see only that board and nothing else in the workspace. A guest can be set to Viewer or Contributor (never Full access), and you can remove them at any time.",
+  },
+  {
+    id: "permissions",
+    title: "What do Add, Edit and Delete permissions mean?",
+    keywords: ["permission", "permissions", "access", "role", "restrict", "allow", "owner", "delete", "edit", "add"],
+    answer:
+      "Workspace permissions cover two things separately. Boards: creating, renaming and deleting boards. Cards: adding, editing and deleting lists, cards and comments. Delete can only be switched on when Add and Edit are both on for that group. The workspace owner always has full access.",
+  },
+  {
+    id: "move-cards",
+    title: "Move a card between lists",
+    keywords: ["move", "drag", "drop", "reorder", "list", "column", "card", "touch", "mobile"],
+    answer:
+      "Drag a card to another list or to a new position in its own list. On a touchscreen, press and hold for a moment before dragging so the page doesn't scroll instead. While a move is saving the card is briefly dimmed and can't be dragged again.",
+  },
+  {
+    id: "card-details",
+    title: "Labels, due dates and priority",
+    keywords: ["label", "labels", "color", "due", "date", "deadline", "priority", "assignee", "description", "details"],
+    answer:
+      "Click a card to open it. You can set a description, due date, priority, color labels and an assignee. Due dates can't be set in the past.",
+  },
+  {
+    id: "comments",
+    title: "Comment on a card",
+    keywords: ["comment", "comments", "discuss", "reply", "message", "conversation"],
+    answer: "Open a card and use the comment box. Everyone with the board open sees new comments live, without refreshing.",
+  },
+  {
+    id: "notifications",
+    title: "Notifications",
+    keywords: ["notification", "notifications", "bell", "alert", "invitation", "accept", "decline"],
+    answer:
+      "The bell shows invitations and replies to them. Click a notification to go straight to it, and use Mark all read to clear the list.",
+  },
+  {
+    id: "realtime",
+    title: "Do changes show up live?",
+    keywords: ["live", "real", "time", "realtime", "sync", "refresh", "update", "collaborate"],
+    answer:
+      "Yes. Cards, lists, comments, boards and membership changes appear for everyone who has them open, without refreshing the page.",
+  },
+  {
+    id: "delete-things",
+    title: "Delete a board or workspace",
+    keywords: ["delete", "remove", "board", "workspace", "trash", "destroy"],
+    answer:
+      "Deleting a board needs the Delete boards permission. Deleting a workspace permanently removes the boards, lists and cards inside it, so only do it when you're sure.",
+  },
+  {
+    id: "onboarding",
+    title: "The Getting started checklist",
+    keywords: ["getting", "started", "checklist", "tutorial", "onboarding", "welcome", "sample", "tour", "guide"],
+    answer:
+      "New accounts get a welcome workspace and a Getting started checklist at the bottom of the sidebar. Steps tick off when you actually do them, and you can dismiss the checklist with the X.",
+  },
+  {
+    id: "shortcuts",
+    title: "Keyboard shortcuts",
+    keywords: ["keyboard", "shortcut", "shortcuts", "hotkey", "search", "command", "palette", "ctrl", "cmd"],
+    answer: "Press Ctrl+K (Cmd+K on Mac) anywhere to open this palette. Use the arrow keys to move, Enter to choose, and Esc to go back or close.",
+  },
+];
+
+/** Response of GET /assistant/status — whether an AI backend is configured on the server. */
+export interface AssistantStatus {
+  enabled: boolean;
+}
+
+/** Response of POST /assistant/ask. Plain text, never HTML. */
+export interface AssistantAnswer {
+  answer: string;
+}

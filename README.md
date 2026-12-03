@@ -54,6 +54,8 @@ of the portfolio instead).
   added, workspace deleted, member removed, etc.) is broadcast live to
   everyone affected — not just people currently viewing the same board,
   but anyone signed in whose sidebar or workspace list needs to reflect it
+  - **Guided onboarding** — every new account gets a welcome workspace whose cards teach the app by being used, teaching empty states, and a "Getting started" checklist whose steps tick off from real server-side actions (not client claims) and update live
+- **Command palette** — Ctrl/Cmd+K to jump to any workspace or board, create things, search the in-app help guide, and (optionally) ask an AI assistant
 - **Responsive** — a proper mobile layout, not just a squeezed desktop one
 
 ## Architecture
@@ -175,6 +177,22 @@ pnpm dev        # runs both apps/web and apps/api in parallel via Turborepo
   token already issued still works until it expires (at most 15 minutes), and
   a websocket already open stays connected until it drops. A password reset
   has no such window — it invalidates access tokens and sockets at once.
+
+## Command palette and assistant
+
+Press **Ctrl+K** (**Cmd+K** on Mac), or use the search button at the top of the sidebar, to jump to a workspace or board, create a workspace or board, log out, or search the help guide.
+
+The palette's **actions are deterministic commands**, not decisions made by an AI. The optional **Ask the assistant** row only answers questions: it sees the help guide (`HELP_ARTICLES` in `packages/shared-types`) and the question you typed, never your workspaces, boards or cards, and it has no way to change data.
+
+It's off by default and the row stays hidden until you configure a provider in `apps/api/.env`:
+
+```
+ASSISTANT_PROVIDER=anthropic
+ANTHROPIC_API_KEY=...
+ASSISTANT_MODEL=claude-haiku-5-5   # optional
+```
+
+Requests are capped at 300 characters and 8 per minute per user (in-memory, so per server process). To use another model provider, implement `AssistantProvider` in `apps/api/src/lib/assistant.ts` and return it from `getProvider()`.
 
 ## License
 
