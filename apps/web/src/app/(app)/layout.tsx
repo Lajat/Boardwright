@@ -1,6 +1,7 @@
 "use client";
 
 import { ActiveWorkspaceProvider } from "@/context/ActiveWorkspaceContext";
+import { CommandPalette } from "@/components/CommandPalette";
 import { Sidebar } from "@/components/ui/Sidebar";
 
 /**
@@ -15,6 +16,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <ActiveWorkspaceProvider>
       <div className="app-shell flex">
         <Sidebar />
+        <CommandPalette />
         {/* pt-14 clears the fixed mobile top bar Sidebar renders (see
             Sidebar.tsx) — without this, every page's own content would
             render UNDER that bar on mobile, since "fixed" positioning
