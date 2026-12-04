@@ -55,6 +55,41 @@ function placeTooltip(hole: Rect, size: { w: number; h: number }, preferred?: Gu
   return { top: vh - size.h - 16, left: clamp(hole.left, 8, vw - size.w - 8) };
 }
 
+/**
+ * The part of `el` that is actually visible: its box clipped by the viewport
+ * AND by every scrolling/clipping ancestor (a modal body, a scrolled list).
+ * getBoundingClientRect alone ignores that clipping. That is how the
+ * spotlight once landed on a modal's footer: the comment box sat "inside the
+ * window" but was scrolled out of its container's view, so its raw position
+ * pointed at whatever was drawn on top of that spot.
+ *
+ * Stops climbing at a position:fixed ancestor, since those aren't clipped by
+ * anything above them (a modal rendered inside an overflow:hidden page
+ * region must not be cropped to that region).
+ */
+function visibleArea(el: HTMLElement, r: DOMRect): { rect: Rect | null; full: boolean } {
+  let top = Math.max(r.top, 0);
+  let left = Math.max(r.left, 0);
+  let bottom = Math.min(r.bottom, window.innerHeight);
+  let right = Math.min(r.right, window.innerWidth);
+
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const style = getComputedStyle(p);
+    if (/(auto|scroll|hidden|clip)/.test(style.overflowX + style.overflowY)) {
+      const pr = p.getBoundingClientRect();
+      top = Math.max(top, pr.top);
+      left = Math.max(left, pr.left);
+      bottom = Math.min(bottom, pr.bottom);
+      right = Math.min(right, pr.right);
+    }
+    if (style.position === "fixed") break;
+  }
+
+  if (bottom <= top || right <= left) return { rect: null, full: false };
+  const full = top <= r.top + 2 && left <= r.left + 2 && bottom >= r.bottom - 2 && right >= r.right - 2;
+  return { rect: { top, left, width: right - left, height: bottom - top }, full };
+}
+
 /** A small looping picture of "pick up a card, drop it in the next list". */
 function DragDemo() {
   return (
@@ -147,7 +182,9 @@ export function GuideOverlay() {
     setRect(null);
     setNotFound(false);
     let missingSince: number | null = null;
-    let scrolled = false;
+    let hiddenSince: number | null = null;
+    let scrollAttempts = 0;
+    let lastScroll = 0;
 
     const tick = () => {
       const el = document.querySelector(beat.target) as HTMLElement | null;
@@ -165,14 +202,35 @@ export function GuideOverlay() {
       }
       missingSince = null;
       setNotFound(false);
-      if (!scrolled && (r.bottom < 0 || r.top > window.innerHeight)) {
-        scrolled = true;
+
+      // If any of it is clipped (by the window or by a scrolling container
+      // like the card modal's body), scroll it into view. Retried a few
+      // times because the first attempt can run before a modal has finished
+      // laying out; capped so a genuinely unreachable element can't make the
+      // page jump around forever.
+      const vis = visibleArea(el, r);
+      if (!vis.full && scrollAttempts < 4 && Date.now() - lastScroll > 700) {
+        scrollAttempts++;
+        lastScroll = Date.now();
         el.scrollIntoView({ block: "center", behavior: "smooth" });
       }
+
+      const visible = vis.rect;
+      if (!visible) {
+        setRect(null);
+        if (hiddenSince === null) hiddenSince = Date.now();
+        else if (Date.now() - hiddenSince > MISSING_AFTER_MS) setNotFound(true);
+        return;
+      }
+      hiddenSince = null;
       setRect((prev) =>
-        prev && prev.top === r.top && prev.left === r.left && prev.width === r.width && prev.height === r.height
+        prev &&
+        prev.top === visible.top &&
+        prev.left === visible.left &&
+        prev.width === visible.width &&
+        prev.height === visible.height
           ? prev
-          : { top: r.top, left: r.left, width: r.width, height: r.height }
+          : visible
       );
     };
 
