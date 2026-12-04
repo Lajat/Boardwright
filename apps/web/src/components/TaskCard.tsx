@@ -78,6 +78,7 @@ export const TaskCardView = forwardRef<HTMLDivElement, TaskCardViewProps>(functi
   return (
     <div
       ref={ref}
+      data-guide="card"
       style={rootStyle}
       {...rest}
       onClick={onOpen ? () => onOpen(card) : undefined}

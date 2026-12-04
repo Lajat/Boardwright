@@ -124,6 +124,7 @@ export function CommentSection({ cardId }: CommentSectionProps) {
 
       <form onSubmit={handleSubmit} className="flex gap-2">
         <input
+          data-guide="comment-input"
           type="text"
           placeholder="Write a comment..."
           value={newBody}

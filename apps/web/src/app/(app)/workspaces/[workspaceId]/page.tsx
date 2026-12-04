@@ -525,6 +525,7 @@ export default function WorkspaceBoardsPage() {
           <div className="flex items-center justify-between gap-3 sm:justify-end">
             {myPermissions.canAddBoards && (
               <button
+                data-guide="new-board"
                 type="button"
                 onClick={() => {
                   setIsCreating(true);
@@ -538,7 +539,9 @@ export default function WorkspaceBoardsPage() {
               </button>
             )}
             {!workspace?.isBoardGuest && (
+              <span data-guide="members" className="inline-flex">
               <AvatarStack members={members} onClick={() => setIsMembersModalOpen(true)} />
+            </span>
             )}
           </div>
         </div>
@@ -742,6 +745,7 @@ export default function WorkspaceBoardsPage() {
           </label>
           <input
             autoFocus
+            data-guide="new-board-input"
             id="new-board-title"
             type="text"
             placeholder="e.g. Product roadmap"

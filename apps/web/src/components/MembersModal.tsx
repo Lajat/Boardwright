@@ -246,6 +246,7 @@ export function MembersModal({
             <form onSubmit={handleInvite} className="flex flex-col gap-1.5">
               <div className="flex gap-2">
                 <input
+                  data-guide="invite-email"
                   type="email"
                   placeholder="Invite by email..."
                   value={email}
