@@ -58,6 +58,11 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const showToastRef = useRef(showToast);
   const isDismissing = useRef(false);
+  // Separate from `timers` on purpose: stop() and start() clear `timers`,
+  // and when they shared one list, closing a finished guide also cancelled
+  // the timer that ends the "You're all set" state, leaving it stuck on
+  // screen with no way to dismiss it.
+  const celebrateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   activeRef.current = activeStep;
   onboardingRef.current = onboarding;
   useEffect(() => {
@@ -147,7 +152,8 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       if (!next.active && !next.dismissed) {
         setIsCelebrating(true);
         showToastRef.current("Checklist complete. You're all set.", "success");
-        timers.current.push(setTimeout(() => setIsCelebrating(false), 6000));
+        if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+        celebrateTimer.current = setTimeout(() => setIsCelebrating(false), 6000);
       }
     }
 
@@ -155,6 +161,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     return () => {
       socket.off(SocketEvents.ONBOARDING_UPDATED, handleUpdated);
       clearTimers();
+      if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
     };
   }, [start, stop, clearTimers]);
 
@@ -162,6 +169,10 @@ export function GuideProvider({ children }: { children: ReactNode }) {
     if (isDismissing.current) return;
     isDismissing.current = true;
     stop();
+    // Dismissing during the "all set" state has to end it too, otherwise
+    // the card stays up for as long as isCelebrating does.
+    setIsCelebrating(false);
+    if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
     setOnboarding((prev) => (prev ? { ...prev, active: false, dismissed: true } : prev));
     try {
       await apiFetch("/onboarding/dismiss", { method: "POST" });
