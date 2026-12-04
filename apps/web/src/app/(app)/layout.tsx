@@ -1,6 +1,8 @@
 "use client";
 
 import { ActiveWorkspaceProvider } from "@/context/ActiveWorkspaceContext";
+import { GuideProvider } from "@/context/GuideContext";
+import { GuideOverlay } from "@/components/GuideOverlay";
 import { CommandPalette } from "@/components/CommandPalette";
 import { Sidebar } from "@/components/ui/Sidebar";
 
@@ -14,6 +16,7 @@ import { Sidebar } from "@/components/ui/Sidebar";
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <ActiveWorkspaceProvider>
+      <GuideProvider>
       <div className="app-shell flex">
         <Sidebar />
         <CommandPalette />
@@ -24,6 +27,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             desktop (sm:pt-0), where that bar doesn't exist at all. */}
         <div className="min-w-0 flex-1 pt-14 sm:pt-0">{children}</div>
       </div>
+      <GuideOverlay />
+      </GuideProvider>
     </ActiveWorkspaceProvider>
   );
 }

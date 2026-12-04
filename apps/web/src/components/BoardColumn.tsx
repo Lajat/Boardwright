@@ -167,6 +167,7 @@ export function BoardColumn({
       {!canAdd ? null : isAdding ? (
         <form onSubmit={handleSubmit} className="mt-2 space-y-1.5">
           <textarea
+            data-guide="new-card-input"
             autoFocus
             rows={2}
             placeholder="Enter a title for this card..."
@@ -216,6 +217,7 @@ export function BoardColumn({
         </form>
       ) : (
         <button
+          data-guide="add-card"
           onClick={() => setIsAdding(true)}
           className="mt-2 flex w-full items-center gap-1.5 rounded-lg px-2 py-2 text-left text-sm text-slate-500 hover:bg-slate-200/70"
         >

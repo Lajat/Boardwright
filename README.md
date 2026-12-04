@@ -49,6 +49,8 @@ of the portfolio instead).
   date, or label; teammate avatars provide quick assignee filters
 - **Live board presence** — see which members and board guests currently
   have a board open; presence is temporary and tracked per API instance
+- **Live board presence** — see which workspace members currently have a
+  board open; presence is temporary and tracked per API instance
 - **Comments** — a discussion thread on every card
 - **Real-time sync** — every mutation (card moved, list reordered, comment
   added, workspace deleted, member removed, etc.) is broadcast live to
