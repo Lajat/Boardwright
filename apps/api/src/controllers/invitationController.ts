@@ -5,7 +5,7 @@ import { InviteDecisionModel, InvitationModel } from "../models/Invitation";
 import { NotificationModel } from "../models/Notification";
 import { UserModel } from "../models/User";
 import { WorkspaceModel } from "../models/Workspace";
-import { DEFAULT_GUEST_CARD_PERMISSIONS, isWorkspaceMember } from "../lib/permissions";
+import { DEFAULT_GUEST_CARD_PERMISSIONS, isWorkspaceMember, DEFAULT_NEW_MEMBER_PERMISSIONS } from "../lib/permissions";
 import { notificationResponse, notifyUser } from "../lib/notify";
 import type { InvitePreview, Workspace, WorkspaceMember } from "@boardwright/shared-types";
 import { SocketEvents } from "@boardwright/shared-types";
@@ -154,6 +154,11 @@ export async function respondToInvite(req: Request, res: Response) {
   if (action === "accept" && !alreadyHasAccess) {
     if (target.scope === "workspace") {
       target.workspace.memberIds.push(user._id);
+      // New joiners start as Contributors, not Full access (see
+      // DEFAULT_NEW_MEMBER_PERMISSIONS). The owner can raise them afterwards.
+      if (!target.workspace.memberPermissions.some((p) => p.userId.toString() === user._id.toString())) {
+        target.workspace.memberPermissions.push({ userId: user._id, ...DEFAULT_NEW_MEMBER_PERMISSIONS });
+      }
       await target.workspace.save();
 
       // If this person already had single-board guest access to one or
@@ -189,11 +194,13 @@ export async function respondToInvite(req: Request, res: Response) {
         displayName: user.displayName,
         avatarUrl: user.avatarUrl,
         role: "member",
+        // Report what was actually granted, so everyone's live Members panel
+        // shows the same level the server will enforce.
         permissions: {
-          canAdd: true, canEdit: true, canDelete: true,
-          canEditWorkspace: false,
-          canAddBoards: true, canEditBoards: true, canDeleteBoards: true,
-          canAddCards: true, canEditCards: true, canDeleteCards: true,
+          ...DEFAULT_NEW_MEMBER_PERMISSIONS,
+          canAdd: DEFAULT_NEW_MEMBER_PERMISSIONS.canAddCards,
+          canEdit: DEFAULT_NEW_MEMBER_PERMISSIONS.canEditCards,
+          canDelete: DEFAULT_NEW_MEMBER_PERMISSIONS.canDeleteCards,
         },
       };
       io.to(`workspace:${target.workspace.id}`).emit(SocketEvents.MEMBER_ADDED, {

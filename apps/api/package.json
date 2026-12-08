@@ -7,7 +7,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "jest --passWithNoTests",
-    "test:integration": "node --import tsx test/auth.integration.ts && node --import tsx test/onboarding.integration.ts && node --import tsx test/assistant.integration.ts"
+    "test:integration": "node --import tsx test/auth.integration.ts && node --import tsx test/onboarding.integration.ts && node --import tsx test/assistant.integration.ts && node --import tsx test/member-defaults.integration.ts"
   },
   "dependencies": {
     "@boardwright/shared-types": "workspace:*",

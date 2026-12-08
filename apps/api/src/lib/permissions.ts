@@ -202,3 +202,29 @@ export async function loadWorkspaceForList(listId: string): Promise<WorkspaceDoc
   if (!board) return null;
   return WorkspaceModel.findById(board.workspaceId);
 }
+
+/**
+ * What someone starts with the moment they JOIN a workspace, by accepting
+ * an email invitation or by opening an invite link: Contributor, meaning
+ * they can add and edit cards but can't delete anything or manage boards.
+ * Mirrors WORKSPACE_PERMISSION_PRESETS.Contributor in
+ * apps/web/src/lib/permissionPresets.ts, so the Members panel labels it
+ * "Contributor"; keep the two in step.
+ *
+ * Same least-privilege reasoning as DEFAULT_GUEST_CARD_PERMISSIONS: handing
+ * out Delete by default is the mistake that's hard to notice and hard to
+ * undo, while raising someone to Full access afterwards is one click.
+ *
+ * Applies to NEW joiners only. The owner and everyone who joined before this
+ * existed are untouched, because getMemberPermissions still reads "no
+ * stored entry" as full access.
+ */
+export const DEFAULT_NEW_MEMBER_PERMISSIONS = {
+  canEditWorkspace: false,
+  canAddBoards: false,
+  canEditBoards: false,
+  canDeleteBoards: false,
+  canAddCards: true,
+  canEditCards: true,
+  canDeleteCards: false,
+} as const;

@@ -9,7 +9,7 @@ import { ListModel } from "../models/List";
 import { CardModel } from "../models/Card";
 import type { Workspace, WorkspaceMember, WorkspaceMemberPreview } from "@boardwright/shared-types";
 import { SocketEvents } from "@boardwright/shared-types";
-import { getMemberPermissions } from "../lib/permissions";
+import { getMemberPermissions, DEFAULT_NEW_MEMBER_PERMISSIONS } from "../lib/permissions";
 import { createNotification, emitNotification, notificationResponse, notifyUser } from "../lib/notify";
 import { InvitationModel } from "../models/Invitation";
 import { NotificationModel } from "../models/Notification";
@@ -674,6 +674,10 @@ export async function joinViaInviteLink(req: Request, res: Response) {
   const alreadyMember = workspace.memberIds.some((id) => id.toString() === req.userId);
   if (!alreadyMember) {
     workspace.memberIds.push(new Types.ObjectId(req.userId));
+    // New joiners start as Contributors, not Full access (see DEFAULT_NEW_MEMBER_PERMISSIONS).
+    if (!workspace.memberPermissions.some((p) => p.userId.toString() === String(new Types.ObjectId(req.userId)))) {
+      workspace.memberPermissions.push({ userId: new Types.ObjectId(String(new Types.ObjectId(req.userId))), ...DEFAULT_NEW_MEMBER_PERMISSIONS });
+    }
     await workspace.save();
   }
 
