@@ -27,8 +27,9 @@ const invitationSchema = new Schema<InvitationDocument>({
   status: { type: String, enum: ["pending", "snoozed", "accepted", "declined", "revoked"], default: "pending" },
   // Contributor by default — see DEFAULT_GUEST_CARD_PERMISSIONS in
   // lib/permissions.ts. Only meaningful for scope "board": a workspace-scope
-  // invite's acceptance path (respondToInvite) grants full workspace-member
-  // permissions unconditionally and never reads these three fields at all.
+  // invite's acceptance path (respondToInvite) grants the default new-member
+  // permissions (Contributor; see DEFAULT_NEW_MEMBER_PERMISSIONS) and never
+  // reads these three fields at all.
   canAddCards: { type: Boolean, default: true },
   canEditCards: { type: Boolean, default: true },
   canDeleteCards: { type: Boolean, default: false },

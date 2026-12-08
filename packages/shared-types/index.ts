@@ -404,7 +404,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Invite someone to a workspace",
     keywords: ["invite", "add", "share", "teammate", "member", "collaborator", "email", "link", "join"],
     answer:
-      "Open the workspace's Members panel. You can copy the invite link and send it (anyone who opens it can join, and Regenerate link invalidates the old one), or type their email under Invite by email. They get a notification. Workspace members can see every board in the workspace.",
+      "Open the workspace's Members panel. You can copy the invite link and send it (anyone who opens it can join, and Regenerate link invalidates the old one), or type their email under Invite by email. They get a notification. Workspace members can see every board in the workspace. New members join as a Contributor (they can add and edit cards but not delete, and they can't manage boards); you can change anyone's level any time in the Members panel.",
   },
   {
     id: "board-guest",

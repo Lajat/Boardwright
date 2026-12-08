@@ -117,7 +117,7 @@ export const GUIDES: Record<OnboardingStep, Guide> = {
         where: "workspace",
         advance: "action",
         title: "Invite by email",
-        body: "Type your teammate's email and press Enter. They need an existing Boardwright account. No one to invite yet? Close this guide and come back any time.",
+        body: "Type your teammate's email and press Enter. They need an existing Boardwright account and join as a Contributor, which you can change later in this panel. No one to invite yet? Close this guide and come back any time.",
       },
     ],
   },
