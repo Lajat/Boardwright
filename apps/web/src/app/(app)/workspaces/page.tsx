@@ -13,6 +13,7 @@ import { EditableTitle } from "@/components/ui/EditableTitle";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Modal } from "@/components/ui/Modal";
 import { avatarColorFor, initialsFor } from "@/lib/avatar";
+import { sharedBy } from "@/lib/workspaceLabel";
 import { detectWorkspacePreset, workspaceRoleLabel } from "@/lib/permissionPresets";
 import {
   FolderIcon,
@@ -426,8 +427,9 @@ export default function WorkspacesPage() {
                       />
                     </div>
                     <div className="mt-0.5 flex items-center justify-between gap-2">
-                      <p className="text-xs text-slate-400">
+                      <p className="min-w-0 truncate text-xs text-slate-400">
                         {ws.memberCount} member{ws.memberCount === 1 ? "" : "s"}
+                        {sharedBy(ws, user.id) && <> · Shared by {sharedBy(ws, user.id)}</>}
                       </p>
                       {ws.ownerId === user.id ? (
                         <span

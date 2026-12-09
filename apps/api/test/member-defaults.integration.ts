@@ -63,6 +63,13 @@ async function run() {
   assertContributor(ws.myPermissions, "member who accepted");
   console.log("✓ accepting an invite makes someone a Contributor");
 
+  // Same-named workspaces must be distinguishable: the invitee's list says whose it is
+  const sharedList = (await (await api(joinerA, "/workspaces")).json()).items;
+  const shared = sharedList.find((w: any) => w.id === workspaceId);
+  assert.strictEqual(shared.ownerName, "owner tester", "the list should say who owns a workspace shared with you");
+  assert.strictEqual(shared.name, "owner's Workspace", "welcome workspaces are named after their owner");
+  console.log("✓ a shared workspace carries its owner's name, and welcome workspaces are named after their owner");
+
   // The owner is unaffected and sees the same level in the members list
   const ownerWs = await (await api(owner, `/workspaces/${workspaceId}`)).json();
   assert.strictEqual(ownerWs.myPermissions.canDeleteBoards, true, "the owner keeps full access");

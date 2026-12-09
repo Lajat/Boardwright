@@ -12,7 +12,7 @@ import { SocketEvents } from "@boardwright/shared-types";
 
 const SNOOZE_DURATION_MS = 24 * 60 * 60 * 1000;
 
-function workspaceResponse(doc: any): Workspace {
+function workspaceResponse(doc: any, ownerName?: string): Workspace {
   return {
     id: doc._id.toString(),
     name: doc.name,
@@ -20,6 +20,7 @@ function workspaceResponse(doc: any): Workspace {
     memberIds: doc.memberIds.map((id: Types.ObjectId) => id.toString()),
     createdAt: doc.createdAt.toISOString(),
     memberCount: doc.memberIds.length,
+    ...(ownerName ? { ownerName } : {}),
   };
 }
 
@@ -203,6 +204,9 @@ export async function respondToInvite(req: Request, res: Response) {
           canDelete: DEFAULT_NEW_MEMBER_PERMISSIONS.canDeleteCards,
         },
       };
+      // The new member's sidebar adds this workspace live from the payload
+      // below, so it needs the owner's name to show "Shared by ...".
+      const owner = await UserModel.findById(target.workspace.ownerId).select("displayName");
       io.to(`workspace:${target.workspace.id}`).emit(SocketEvents.MEMBER_ADDED, {
         workspaceId: target.workspace.id,
         member,
@@ -211,7 +215,7 @@ export async function respondToInvite(req: Request, res: Response) {
         workspaceId: target.workspace.id,
         member,
         workspace: {
-          ...workspaceResponse(target.workspace),
+          ...workspaceResponse(target.workspace, owner?.displayName),
           myPermissions: member.permissions,
         },
       });

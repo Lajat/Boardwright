@@ -154,7 +154,7 @@ export async function signup(req: Request, res: Response) {
   // being used. Best-effort by design: a seeding failure must never block
   // someone from signing up, so it's logged and swallowed.
   try {
-    await seedWelcomeWorkspace(user._id.toString());
+    await seedWelcomeWorkspace(user._id.toString(), user.displayName);
   } catch (err) {
     console.error("[onboarding] failed to seed welcome workspace:", err);
   }
