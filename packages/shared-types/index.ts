@@ -26,6 +26,13 @@ export interface Workspace {
   id: string;
   name: string;
   ownerId: string; // User.id of the workspace creator
+  /**
+   * The owner's display name, so a workspace you were invited to can be
+   * told apart from others with the same name ("Shared by Priya"). Omitted
+   * for a board-only guest, same as ownerId is blanked for them: a guest
+   * doesn't get to learn who owns the workspace.
+   */
+  ownerName?: string;
   memberIds: string[]; // User.id[] of everyone with access — stripped to [] for a caller who's only a board guest, see isBoardGuest below
   /**
    * The real member count, always — even for a board-guest caller who gets
@@ -467,6 +474,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["getting", "started", "checklist", "tutorial", "onboarding", "welcome", "sample", "tour", "guide"],
     answer:
       "New accounts get a welcome workspace and a Getting started checklist at the bottom of the sidebar. Click any step and Boardwright highlights exactly where to click, or choose Guide me through it to be walked through every step. Steps tick off when you actually do them, and you can dismiss the checklist with the X.",
+  },
+  {
+    id: "same-name",
+    title: "Two workspaces have the same name",
+    keywords: ["same", "name", "duplicate", "identical", "confusing", "which", "owner", "shared", "rename", "workspace"],
+    answer:
+      "Workspaces you were invited to show who shared them (\"Shared by Priya\") in the sidebar, on the Workspaces page and in this palette, and you can search by the owner's name. If you own a workspace, you can rename it from its card on the Workspaces page.",
   },
   {
     id: "shortcuts",

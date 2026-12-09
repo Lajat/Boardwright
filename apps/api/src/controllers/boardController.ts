@@ -454,10 +454,11 @@ export async function addBoardGuest(req: Request, res: Response) {
     canDeleteCards: !!canDelete,
   });
   markOnboardingStep(req.app.get("io"), req.userId!, "invite_teammate");
+  const inviter = await UserModel.findById(req.userId).select("displayName");
   const notification = await createNotification(userToAdd._id.toString(), {
     type: "board_invite",
     title: "Board invitation",
-    body: `You were invited to "${board.title}" in "${workspace.name}".`,
+    body: `${inviter?.displayName ?? "Someone"} invited you to "${board.title}" in "${workspace.name}".`,
     link: `/invite/${invitation.token}`,
   });
   await InvitationModel.updateOne(

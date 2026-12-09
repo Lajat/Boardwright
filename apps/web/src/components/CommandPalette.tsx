@@ -7,6 +7,7 @@ import { apiFetch, ApiError } from "@/lib/apiClient";
 import { useToast } from "@/components/ui/Toast";
 import { SearchIcon } from "@/components/ui/icons";
 import { looksLikeQuestion, rank, type PaletteItem } from "@/lib/commandPalette";
+import { sharedBy, workspaceTitle } from "@/lib/workspaceLabel";
 import {
   HELP_ARTICLES,
   type AssistantAnswer,
@@ -125,7 +126,15 @@ export function CommandPalette() {
     [close, router]
   );
 
-  const workspaceName = useCallback((id: string) => workspaces.find((w) => w.id === id)?.name, [workspaces]);
+  const workspaceName = useCallback(
+    (id: string) => {
+      const w = workspaces.find((x) => x.id === id);
+      if (!w) return undefined;
+      const owner = sharedBy(w, user?.id);
+      return owner ? `${w.name} · ${owner}` : w.name;
+    },
+    [workspaces, user?.id]
+  );
 
   const ask = useCallback(async (question: string) => {
     if (busy.current) return;
@@ -162,13 +171,18 @@ export function CommandPalette() {
           setQuery("");
         },
       },
-      ...workspaces.slice(0, 8).map<PaletteItem>((w) => ({
+      // Only workspaces where creating a board is allowed: a Contributor or
+      // guest would otherwise be offered an action the server then refuses.
+      ...workspaces
+        .filter((w) => w.myPermissions?.canAddBoards !== false)
+        .slice(0, 8)
+        .map<PaletteItem>((w) => ({
         id: `a-new-board-${w.id}`,
         group: "Actions",
-        title: `Create a board in ${w.name}`,
+        title: `Create a board in ${workspaceTitle(w, user?.id)}`,
         keywords: "new add board",
         run: () => {
-          setView({ kind: "prompt", mode: "board", workspaceId: w.id, workspaceName: w.name });
+          setView({ kind: "prompt", mode: "board", workspaceId: w.id, workspaceName: workspaceTitle(w, user?.id) });
           setQuery("");
         },
       })),
@@ -190,7 +204,8 @@ export function CommandPalette() {
         id: `n-ws-${w.id}`,
         group: "Go to",
         title: w.name,
-        subtitle: "Workspace",
+        subtitle: sharedBy(w, user?.id) ? `Shared by ${sharedBy(w, user?.id)}` : "Workspace",
+        keywords: w.ownerName,
         run: () => go(`/workspaces/${w.id}`),
       })),
       ...boards.map<PaletteItem>((b) => ({
@@ -224,7 +239,7 @@ export function CommandPalette() {
 
     // Question-shaped input puts help and the assistant first.
     return q && looksLikeQuestion(q) ? [...h, ...assistant, ...a, ...n] : [...a, ...n, ...h, ...assistant];
-  }, [view, query, workspaces, boards, assistantEnabled, close, go, logout, workspaceName, ask]);
+  }, [view, query, workspaces, boards, assistantEnabled, close, go, logout, workspaceName, ask, user?.id]);
 
   useEffect(() => {
     setActiveIndex(0);

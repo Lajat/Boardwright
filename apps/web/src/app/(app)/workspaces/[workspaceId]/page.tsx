@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast";
 import { apiFetch, ApiError } from "@/lib/apiClient";
 import { publishSidebarSync } from "@/lib/sidebarSync";
 import { detectWorkspacePreset, detectGuestPreset, workspaceRoleLabel } from "@/lib/permissionPresets";
+import { sharedBy } from "@/lib/workspaceLabel";
 import { getSocket } from "@/lib/socket";
 import { EditableTitle } from "@/components/ui/EditableTitle";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -498,7 +499,14 @@ export default function WorkspaceBoardsPage() {
             <p className="mt-1.5 text-sm text-slate-500">
               {workspace?.isBoardGuest
                 ? "You have guest access to selected boards only; workspace details and other boards are private."
-                : "Browse and manage the boards in this workspace."}
+                : (
+                    <>
+                      Browse and manage the boards in this workspace.
+                      {workspace && sharedBy(workspace, user?.id) && (
+                        <> Shared by <span className="font-medium text-slate-700">{sharedBy(workspace, user?.id)}</span>.</>
+                      )}
+                    </>
+                  )}
             </p>
             {workspace?.isBoardGuest &&
               (() => {

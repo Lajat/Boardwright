@@ -66,9 +66,20 @@ export function markOnboardingStep(io: any, userId: string, step: OnboardingStep
  * than through the controllers on purpose, so seeding doesn't itself tick
  * any checklist step.
  */
-export async function seedWelcomeWorkspace(userId: string): Promise<void> {
+/**
+ * "Priya's Workspace": named after the person so it can be told apart from
+ * every other account's welcome workspace once several of them end up in
+ * one sidebar (a generic "My Workspace" for everyone made that the default).
+ * Falls back to "My Workspace" if there's no usable name.
+ */
+export function personalWorkspaceName(displayName?: string): string {
+  const first = (displayName ?? "").trim().split(/\s+/)[0]?.slice(0, 24);
+  return first ? `${first}'s Workspace` : "My Workspace";
+}
+
+export async function seedWelcomeWorkspace(userId: string, displayName?: string): Promise<void> {
   const workspace = await WorkspaceModel.create({
-    name: "My Workspace",
+    name: personalWorkspaceName(displayName),
     ownerId: userId,
     memberIds: [userId],
   });

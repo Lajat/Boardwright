@@ -63,7 +63,7 @@ async function run() {
   // Seeded workspace + board
   const workspaces = (await (await api("/workspaces")).json()).items;
   assert.strictEqual(workspaces.length, 1, "a new account should have exactly one seeded workspace");
-  assert.strictEqual(workspaces[0].name, "My Workspace");
+  assert.strictEqual(workspaces[0].name, "Onboarding's Workspace", "the welcome workspace is named after the person");
   const workspaceId = workspaces[0].id;
 
   const boards = (await (await api(`/workspaces/${workspaceId}/boards`)).json()).items;

@@ -15,7 +15,7 @@ import { InvitationModel } from "../models/Invitation";
 import { NotificationModel } from "../models/Notification";
 
 /** Converts a Mongoose WorkspaceDocument into the shared `Workspace` shape sent to the frontend. */
-function toWorkspaceResponse(doc: any, memberPreview?: WorkspaceMemberPreview[]): Workspace {
+function toWorkspaceResponse(doc: any, memberPreview?: WorkspaceMemberPreview[], ownerName?: string): Workspace {
   return {
     id: doc._id.toString(),
     name: doc.name,
@@ -24,6 +24,7 @@ function toWorkspaceResponse(doc: any, memberPreview?: WorkspaceMemberPreview[])
     memberCount: doc.memberIds.length,
     createdAt: doc.createdAt.toISOString(),
     ...(memberPreview ? { memberPreview } : {}),
+    ...(ownerName ? { ownerName } : {}),
   };
 }
 
@@ -56,7 +57,7 @@ export async function createWorkspace(req: Request, res: Response) {
   const creator = await UserModel.findById(req.userId);
   const memberPreview = creator ? [toMemberPreview(creator)] : [];
   const workspaceResponse = {
-    ...toWorkspaceResponse(workspace, memberPreview),
+    ...toWorkspaceResponse(workspace, memberPreview, creator?.displayName),
     myPermissions: getMemberPermissions(workspace, req.userId!)!,
   };
   if (creator) {
@@ -132,7 +133,9 @@ export async function listMyWorkspaces(req: Request, res: Response) {
               : a.displayName.localeCompare(b.displayName)
         );
       return {
-        ...toWorkspaceResponse(workspace, memberPreview),
+        // The owner is always among a member's workspace's previewed users
+        // (ownerId is mirrored into memberIds), so no extra query is needed.
+        ...toWorkspaceResponse(workspace, memberPreview, membersById.get(workspace.ownerId.toString())?.displayName),
         myPermissions: getMemberPermissions(workspace, req.userId!)!,
       };
     }),
@@ -180,7 +183,11 @@ export async function getWorkspace(req: Request, res: Response) {
     return res.status(404).json({ error: "workspace not found" });
   }
 
-  res.json({ ...toWorkspaceResponse(workspace), myPermissions: getMemberPermissions(workspace, req.userId!)! });
+  const owner = await UserModel.findById(workspace.ownerId).select("displayName");
+  res.json({
+    ...toWorkspaceResponse(workspace, undefined, owner?.displayName),
+    myPermissions: getMemberPermissions(workspace, req.userId!)!,
+  });
 }
 
 /**
@@ -212,11 +219,17 @@ export async function updateWorkspace(req: Request, res: Response) {
   workspace.name = name;
   await workspace.save();
 
+  // Clients replace their copy of the workspace with this payload, so it
+  // has to carry the owner's name too or a rename would drop "Shared by".
+  const owner = await UserModel.findById(workspace.ownerId).select("displayName");
   const workspaceResponse = {
-    ...toWorkspaceResponse(workspace),
+    ...toWorkspaceResponse(workspace, undefined, owner?.displayName),
     myPermissions: getMemberPermissions(workspace, req.userId!)!,
   };
-  req.app.get("io").to(`workspace:${workspaceId}`).emit(SocketEvents.WORKSPACE_UPDATED, toWorkspaceResponse(workspace));
+  req.app
+    .get("io")
+    .to(`workspace:${workspaceId}`)
+    .emit(SocketEvents.WORKSPACE_UPDATED, toWorkspaceResponse(workspace, undefined, owner?.displayName));
 
   res.json(workspaceResponse);
 }
@@ -394,10 +407,13 @@ export async function addMember(req: Request, res: Response) {
     recipientId: userToAdd._id,
   });
   markOnboardingStep(req.app.get("io"), req.userId!, "invite_teammate");
+  // Naming the inviter is what lets a recipient tell apart several
+  // invitations to workspaces that share a name.
+  const inviter = await UserModel.findById(req.userId).select("displayName");
   const notification = await createNotification(userToAdd._id.toString(), {
     type: "workspace_invite",
     title: "Workspace invitation",
-    body: `You were invited to join "${workspace.name}".`,
+    body: `${inviter?.displayName ?? "Someone"} invited you to join "${workspace.name}".`,
     link: `/invite/${invitation.token}`,
   });
   await InvitationModel.updateOne(
@@ -687,7 +703,8 @@ export async function joinViaInviteLink(req: Request, res: Response) {
   }
 
   const member = toMemberResponse(user, workspace);
-  const workspaceResponse = toWorkspaceResponse(workspace);
+  const owner = await UserModel.findById(workspace.ownerId).select("displayName");
+  const workspaceResponse = toWorkspaceResponse(workspace, undefined, owner?.displayName);
 
   if (!alreadyMember) {
     // Same live-update behavior as the email-based addMember flow: notify

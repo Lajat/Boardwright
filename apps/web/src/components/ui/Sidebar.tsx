@@ -12,6 +12,7 @@ import { getSocket } from "@/lib/socket";
 import { SIDEBAR_SYNC_EVENT, type SidebarSyncDetail } from "@/lib/sidebarSync";
 import { APP_NAME } from "@/lib/constants";
 import { avatarColorFor, initialsFor } from "@/lib/avatar";
+import { sharedBy, workspaceTitle } from "@/lib/workspaceLabel";
 import { Logo } from "./Logo";
 import { OnboardingChecklist } from "@/components/OnboardingChecklist";
 import { CommandPaletteTrigger } from "@/components/CommandPaletteTrigger";
@@ -385,7 +386,7 @@ export function Sidebar() {
   if (!user) return null;
   const activeWorkspace = workspaces.find((workspace) => workspace.id === activeWorkspaceId);
   const filteredWorkspaces = workspaces.filter((workspace) =>
-    workspace.name.toLocaleLowerCase().includes(workspaceQuery.trim().toLocaleLowerCase())
+    `${workspace.name} ${workspace.ownerName ?? ""}`.toLocaleLowerCase().includes(workspaceQuery.trim().toLocaleLowerCase())
   );
 
   return (
@@ -500,8 +501,8 @@ export function Sidebar() {
             }}
             aria-expanded={isWorkspaceMenuOpen}
             aria-controls="workspace-switcher-options"
-            aria-label={activeWorkspace?.name ?? "Choose workspace"}
-            title={activeWorkspace?.name ?? "Choose workspace"}
+            aria-label={activeWorkspace ? workspaceTitle(activeWorkspace, user?.id) : "Choose workspace"}
+            title={activeWorkspace ? workspaceTitle(activeWorkspace, user?.id) : "Choose workspace"}
             className={`flex w-full items-center rounded-lg text-left text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
               isEffectivelyCollapsed ? "justify-center p-1.5" : "gap-2 px-2 py-2"
             }`}
@@ -515,8 +516,13 @@ export function Sidebar() {
             </div>
             {!isEffectivelyCollapsed && (
               <>
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {activeWorkspace?.name ?? "Workspaces"}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{activeWorkspace?.name ?? "Workspaces"}</span>
+                  {activeWorkspace && sharedBy(activeWorkspace, user?.id) && (
+                    <span className="block truncate text-[11px] font-normal text-slate-400">
+                      Shared by {sharedBy(activeWorkspace, user?.id)}
+                    </span>
+                  )}
                 </span>
                 <ChevronDownIcon
                   className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
@@ -551,6 +557,7 @@ export function Sidebar() {
                     key={workspace.id}
                     href={`/workspaces/${workspace.id}`}
                     role="option"
+                    title={workspaceTitle(workspace, user?.id)}
                     aria-selected={workspace.id === activeWorkspaceId}
                     onClick={() => setIsWorkspaceMenuOpen(false)}
                     className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50 ${
@@ -564,7 +571,14 @@ export function Sidebar() {
                     >
                       {initialsFor(workspace.name)}
                     </span>
-                    <span className="truncate">{workspace.name}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{workspace.name}</span>
+                      {sharedBy(workspace, user?.id) && (
+                        <span className="block truncate text-[11px] text-slate-400">
+                          Shared by {sharedBy(workspace, user?.id)}
+                        </span>
+                      )}
+                    </span>
                   </Link>
                 ))}
                 {filteredWorkspaces.length === 0 && (
@@ -628,8 +642,8 @@ export function Sidebar() {
                         toggleCollapsed();
                         expandWorkspace(ws.id);
                       }}
-                      title={`${ws.name} boards`}
-                      aria-label={`${ws.name} boards`}
+                      title={`${workspaceTitle(ws, user?.id)} boards`}
+                      aria-label={`${workspaceTitle(ws, user?.id)} boards`}
                       className="flex h-6 w-6 items-center justify-center rounded-md text-brand-600 hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                     >
                       <FolderIcon className="h-4 w-4" />
