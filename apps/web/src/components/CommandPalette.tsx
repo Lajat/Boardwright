@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/Toast";
 import { SearchIcon } from "@/components/ui/icons";
 import { looksLikeQuestion, rank, type PaletteItem } from "@/lib/commandPalette";
 import { sharedBy, workspaceTitle } from "@/lib/workspaceLabel";
+import { useGuide } from "@/context/GuideContext";
 import {
   HELP_ARTICLES,
   type AssistantAnswer,
@@ -37,6 +38,7 @@ export function CommandPalette() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const { showToast } = useToast();
+  const { showChecklist } = useGuide();
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -187,6 +189,16 @@ export function CommandPalette() {
         },
       })),
       {
+        id: "a-guide",
+        group: "Actions",
+        title: "Show the getting started guide",
+        keywords: "tutorial onboarding checklist help walkthrough replay tour learn",
+        run: () => {
+          close();
+          showChecklist();
+        },
+      },
+      {
         id: "a-logout",
         group: "Actions",
         title: "Log out",
@@ -239,7 +251,7 @@ export function CommandPalette() {
 
     // Question-shaped input puts help and the assistant first.
     return q && looksLikeQuestion(q) ? [...h, ...assistant, ...a, ...n] : [...a, ...n, ...h, ...assistant];
-  }, [view, query, workspaces, boards, assistantEnabled, close, go, logout, workspaceName, ask, user?.id]);
+  }, [view, query, workspaces, boards, assistantEnabled, close, go, logout, workspaceName, ask, user?.id, showChecklist]);
 
   useEffect(() => {
     setActiveIndex(0);

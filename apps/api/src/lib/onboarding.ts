@@ -60,13 +60,6 @@ export function markOnboardingStep(io: any, userId: string, step: OnboardingStep
 }
 
 /**
- * Creates a personal workspace holding a "Welcome" board whose cards teach
- * the app by being used (move this card, open this card, ...), and turns
- * the onboarding checklist on for the account. Seeds data directly rather
- * than through the controllers on purpose, so seeding doesn't itself tick
- * any checklist step.
- */
-/**
  * "Priya's Workspace": named after the person so it can be told apart from
  * every other account's welcome workspace once several of them end up in
  * one sidebar (a generic "My Workspace" for everyone made that the default).
@@ -77,16 +70,45 @@ export function personalWorkspaceName(displayName?: string): string {
   return first ? `${first}'s Workspace` : "My Workspace";
 }
 
-export async function seedWelcomeWorkspace(userId: string, displayName?: string): Promise<void> {
-  const workspace = await WorkspaceModel.create({
-    name: personalWorkspaceName(displayName),
-    ownerId: userId,
-    memberIds: [userId],
-  });
+/** The cards on the welcome board. Each teaches one thing by being used. */
+const WELCOME_CARDS: { title: string; description: string; labels?: string[]; priority?: "low" | "medium" | "high" }[] = [
+  {
+    title: "Drag this card to Done",
+    description:
+      "Press and hold a card, then drop it in another list or reorder it within its list. On a touchscreen, hold for a moment first so it doesn't scroll instead.",
+  },
+  {
+    title: "Open this card",
+    description:
+      "Click a card to open its details: a description, due date, priority, color labels and an assignee. Everything here is optional.",
+    labels: ["blue"],
+    priority: "medium",
+  },
+  {
+    title: "Leave a comment on a card",
+    description: "Open any card and use the comment box. Teammates see new comments live, without refreshing.",
+  },
+  {
+    title: "Invite a teammate",
+    description:
+      "Open your workspace and choose Members. You can add someone to the whole workspace, or give them access to a single board, and control exactly what they can add, edit or delete.",
+  },
+  {
+    title: "Create your own board",
+    description: "Go back to your workspace and add a board of your own. This sample one is yours to delete whenever you like.",
+  },
+];
 
+/**
+ * Creates the "Welcome to Boardwright" board (three lists, five teaching
+ * cards) inside a workspace and returns its id. Writes directly rather than
+ * going through the controllers on purpose, so creating it doesn't itself
+ * tick any checklist step.
+ */
+async function createWelcomeBoard(workspaceId: any, userId: string): Promise<string> {
   const title = "Welcome to Boardwright";
   const board = await BoardModel.create({
-    workspaceId: workspace._id,
+    workspaceId,
     title,
     listOrder: [],
     keyPrefix: generateKeyPrefix(title),
@@ -100,35 +122,7 @@ export async function seedWelcomeWorkspace(userId: string, displayName?: string)
   };
   board.listOrder = [lists.start._id, lists.doing._id, lists.done._id];
 
-  const cards: { title: string; description: string; labels?: string[]; priority?: "low" | "medium" | "high" }[] = [
-    {
-      title: "Drag this card to Done",
-      description:
-        "Press and hold a card, then drop it in another list or reorder it within its list. On a touchscreen, hold for a moment first so it doesn't scroll instead.",
-    },
-    {
-      title: "Open this card",
-      description:
-        "Click a card to open its details: a description, due date, priority, color labels and an assignee. Everything here is optional.",
-      labels: ["blue"],
-      priority: "medium",
-    },
-    {
-      title: "Leave a comment on a card",
-      description: "Open any card and use the comment box. Teammates see new comments live, without refreshing.",
-    },
-    {
-      title: "Invite a teammate",
-      description:
-        "Open your workspace and choose Members. You can add someone to the whole workspace, or give them access to a single board, and control exactly what they can add, edit or delete.",
-    },
-    {
-      title: "Create your own board",
-      description: "Go back to your workspace and add a board of your own. This sample one is yours to delete whenever you like.",
-    },
-  ];
-
-  for (const [i, c] of cards.entries()) {
+  for (const [i, c] of WELCOME_CARDS.entries()) {
     const card = await CardModel.create({
       listId: lists.start._id,
       title: c.title,
@@ -141,16 +135,71 @@ export async function seedWelcomeWorkspace(userId: string, displayName?: string)
     });
     lists.start.cardOrder.push(card._id);
   }
-  board.cardCounter = cards.length;
+  board.cardCounter = WELCOME_CARDS.length;
 
   await Promise.all([lists.start.save(), board.save()]);
+  return board._id.toString();
+}
 
+/** Turns the checklist on with no progress, pointing at the given sample board. */
+async function activateOnboarding(userId: string, sampleBoardId: string): Promise<void> {
   await UserModel.updateOne(
     { _id: userId },
-    {
-      $set: {
-        onboarding: { active: true, dismissed: false, completedSteps: [], sampleBoardId: board._id.toString() },
-      },
-    }
+    { $set: { onboarding: { active: true, dismissed: false, completedSteps: [], sampleBoardId } } }
   );
+}
+
+/** For a brand-new account: a personal workspace holding the welcome board, with the checklist switched on. */
+export async function seedWelcomeWorkspace(userId: string, displayName?: string): Promise<void> {
+  const workspace = await WorkspaceModel.create({
+    name: personalWorkspaceName(displayName),
+    ownerId: userId,
+    memberIds: [userId],
+  });
+  const boardId = await createWelcomeBoard(workspace._id, userId);
+  await activateOnboarding(userId, boardId);
+}
+
+/**
+ * Starts the checklist over: clears progress so every step can be guided
+ * and completed again. Also what makes the guide available to accounts that
+ * predate onboarding.
+ *
+ * Reuses the existing sample board if it still exists. If it was deleted
+ * (or never existed), a fresh welcome board is created in the earliest
+ * workspace the user owns, or in a new personal workspace if they own none,
+ * so the guide's steps always have something real to point at. Returns the
+ * new board's id when one was created, so the caller can announce it.
+ */
+export async function restartOnboarding(
+  userId: string
+): Promise<{ state: OnboardingState; createdBoardId?: string }> {
+  const user = await UserModel.findById(userId);
+  if (!user) throw new Error("user not found");
+
+  let sampleBoardId: string | undefined;
+  const knownId = user.onboarding?.sampleBoardId;
+  if (knownId) {
+    try {
+      if (await BoardModel.exists({ _id: knownId })) sampleBoardId = knownId;
+    } catch {
+      // A malformed stored id counts as "gone"; a new board replaces it below.
+    }
+  }
+
+  let createdBoardId: string | undefined;
+  if (!sampleBoardId) {
+    const home =
+      (await WorkspaceModel.findOne({ ownerId: userId }).sort({ createdAt: 1 })) ??
+      (await WorkspaceModel.create({
+        name: personalWorkspaceName(user.displayName),
+        ownerId: userId,
+        memberIds: [userId],
+      }));
+    sampleBoardId = await createWelcomeBoard(home._id, userId);
+    createdBoardId = sampleBoardId;
+  }
+
+  await activateOnboarding(userId, sampleBoardId);
+  return { state: toOnboardingState(await UserModel.findById(userId)), createdBoardId };
 }
