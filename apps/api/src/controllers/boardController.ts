@@ -16,7 +16,7 @@ import { NotificationModel } from "../models/Notification";
 import crypto from "crypto";
 
 /** Converts a Mongoose BoardDocument into the shared `Board` shape. */
-function toBoardResponse(doc: any): Board {
+export function toBoardResponse(doc: any): Board {
   return {
     id: doc._id.toString(),
     workspaceId: doc.workspaceId.toString(),

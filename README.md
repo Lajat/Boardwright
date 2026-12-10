@@ -56,7 +56,8 @@ of the portfolio instead).
   added, workspace deleted, member removed, etc.) is broadcast live to
   everyone affected — not just people currently viewing the same board,
   but anyone signed in whose sidebar or workspace list needs to reflect it
-  - **Guided onboarding** — every new account gets a welcome workspace whose cards teach the app by being used, teaching empty states, and a "Getting started" checklist whose steps tick off from real server-side actions (not client claims) and update live
+- **Guided onboarding** — every new account gets a welcome workspace whose cards teach the app by being used, teaching empty states, and a "Getting started" checklist whose steps tick off from real server-side actions (not client claims) and update live
+- **Interactive guides** — clicking a checklist step dims the page, highlights the exact element to use, explains it beside it, and closes only when the server confirms the step really happened (dependency-free; targets are marked with `data-guide` attributes). The checklist can be undone, brought back or restarted at any time (sidebar link or Ctrl+K)
 - **Command palette** — Ctrl/Cmd+K to jump to any workspace or board, create things, search the in-app help guide, and (optionally) ask an AI assistant
 - **Responsive** — a proper mobile layout, not just a squeezed desktop one
 

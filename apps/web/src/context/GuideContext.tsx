@@ -13,11 +13,15 @@ import {
   type OnboardingStep,
 } from "@boardwright/shared-types";
 
+const UNDO_WINDOW_MS = 8000;
+
 interface GuideContextValue {
   /** Server-side checklist state; null until loaded. */
   onboarding: OnboardingState | null;
   /** True for a few seconds after the last step lands, so the checklist can say "all set". */
   isCelebrating: boolean;
+  /** True for a few seconds after the checklist is dismissed, so the sidebar can offer Undo. */
+  recentlyDismissed: boolean;
   activeStep: OnboardingStep | null;
   beatIndex: number;
   /** "done" briefly after the server confirms the guided step, before the guide closes or moves on. */
@@ -29,6 +33,12 @@ interface GuideContextValue {
   advanceBeat: () => void;
   retreatBeat: () => void;
   dismissChecklist: () => Promise<void>;
+  /** Undoes a dismiss: the checklist returns with its progress intact. */
+  restoreChecklist: () => Promise<void>;
+  /** Starts over with no progress; also makes the guide available to accounts that never had it. */
+  restartChecklist: () => Promise<void>;
+  /** For "show me the guide" buttons: restores an unfinished dismissed checklist, otherwise starts over. */
+  showChecklist: () => Promise<void>;
 }
 
 const GuideContext = createContext<GuideContextValue | null>(null);
@@ -49,6 +59,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const [beatIndex, setBeatIndex] = useState(0);
   const [phase, setPhase] = useState<"guiding" | "done">("guiding");
   const [isCelebrating, setIsCelebrating] = useState(false);
+  const [recentlyDismissed, setRecentlyDismissed] = useState(false);
 
   // Mirrors of state for the one-time socket subscription below, which
   // would otherwise close over stale values.
@@ -57,12 +68,14 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   const chainRef = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const showToastRef = useRef(showToast);
-  const isDismissing = useRef(false);
-  // Separate from `timers` on purpose: stop() and start() clear `timers`,
-  // and when they shared one list, closing a finished guide also cancelled
-  // the timer that ends the "You're all set" state, leaving it stuck on
-  // screen with no way to dismiss it.
+  // One server-changing action at a time (dismiss / restore / restart), so a
+  // double click can't fire the same request twice.
+  const isWorking = useRef(false);
+  // These two are separate from `timers` on purpose: stop() and start()
+  // clear `timers`, and sharing one list once meant closing a finished
+  // guide also cancelled the timer that ends the "You're all set" state.
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   activeRef.current = activeStep;
   onboardingRef.current = onboarding;
   useEffect(() => {
@@ -162,32 +175,83 @@ export function GuideProvider({ children }: { children: ReactNode }) {
       socket.off(SocketEvents.ONBOARDING_UPDATED, handleUpdated);
       clearTimers();
       if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+      if (undoTimer.current) clearTimeout(undoTimer.current);
     };
   }, [start, stop, clearTimers]);
 
+  const clearUndoWindow = useCallback(() => {
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    setRecentlyDismissed(false);
+  }, []);
+
   const dismissChecklist = useCallback(async () => {
-    if (isDismissing.current) return;
-    isDismissing.current = true;
+    if (isWorking.current) return;
+    isWorking.current = true;
     stop();
     // Dismissing during the "all set" state has to end it too, otherwise
     // the card stays up for as long as isCelebrating does.
     setIsCelebrating(false);
     if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
     setOnboarding((prev) => (prev ? { ...prev, active: false, dismissed: true } : prev));
+    // A mis-click shouldn't be permanent: offer Undo for a few seconds.
+    setRecentlyDismissed(true);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setRecentlyDismissed(false), UNDO_WINDOW_MS);
     try {
       await apiFetch("/onboarding/dismiss", { method: "POST" });
     } catch {
       // Worst case it reappears on next load; nothing worth interrupting for.
     } finally {
-      isDismissing.current = false;
+      isWorking.current = false;
     }
   }, [stop]);
+
+  const restoreChecklist = useCallback(async () => {
+    if (isWorking.current) return;
+    isWorking.current = true;
+    try {
+      const next = await apiFetch<OnboardingState>("/onboarding/restore", { method: "POST" });
+      onboardingRef.current = next;
+      setOnboarding(next);
+      clearUndoWindow();
+    } catch {
+      showToastRef.current("Couldn't bring the checklist back. Try again.", "error");
+    } finally {
+      isWorking.current = false;
+    }
+  }, [clearUndoWindow]);
+
+  const restartChecklist = useCallback(async () => {
+    if (isWorking.current) return;
+    isWorking.current = true;
+    try {
+      const next = await apiFetch<OnboardingState>("/onboarding/restart", { method: "POST" });
+      stop();
+      onboardingRef.current = next;
+      setOnboarding(next);
+      setIsCelebrating(false);
+      clearUndoWindow();
+    } catch {
+      showToastRef.current("Couldn't start the guide. Try again.", "error");
+    } finally {
+      isWorking.current = false;
+    }
+  }, [stop, clearUndoWindow]);
+
+  const showChecklist = useCallback(async () => {
+    const s = onboardingRef.current;
+    // Dismissed part-way: bring it back where it was. Finished, or never
+    // started: begin again.
+    const dismissedUnfinished = !!s && s.dismissed && s.completedSteps.length < ONBOARDING_STEPS.length;
+    await (dismissedUnfinished ? restoreChecklist() : restartChecklist());
+  }, [restoreChecklist, restartChecklist]);
 
   return (
     <GuideContext.Provider
       value={{
         onboarding,
         isCelebrating,
+        recentlyDismissed,
         activeStep,
         beatIndex,
         phase,
@@ -197,6 +261,9 @@ export function GuideProvider({ children }: { children: ReactNode }) {
         advanceBeat,
         retreatBeat,
         dismissChecklist,
+        restoreChecklist,
+        restartChecklist,
+        showChecklist,
       }}
     >
       {children}

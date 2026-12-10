@@ -27,10 +27,59 @@ interface OnboardingChecklistProps {
  * rather than just navigating somewhere.
  */
 export function OnboardingChecklist({ collapsed, onNavigate }: OnboardingChecklistProps) {
-  const { onboarding: state, isCelebrating, activeStep, start, startNext, dismissChecklist } = useGuide();
+  const {
+    onboarding: state,
+    isCelebrating,
+    recentlyDismissed,
+    activeStep,
+    start,
+    startNext,
+    dismissChecklist,
+    restoreChecklist,
+    showChecklist,
+  } = useGuide();
   const [isExpanded, setIsExpanded] = useState(true);
 
-  if (collapsed || !state || (!state.active && !isCelebrating)) return null;
+  if (collapsed || !state) return null;
+
+  if (!state.active && !isCelebrating) {
+    // Dismissed by mistake? Undo is right here for a few seconds.
+    if (recentlyDismissed) {
+      return (
+        <div
+          role="status"
+          className="mx-2 mb-2 flex items-center justify-between gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs text-white"
+        >
+          <span>Checklist hidden</span>
+          <button
+            type="button"
+            onClick={restoreChecklist}
+            className="font-medium text-brand-200 transition hover:text-white"
+          >
+            Undo
+          </button>
+        </div>
+      );
+    }
+
+    // After that, a quiet link stays so the guide is never gone for good:
+    // it restores a checklist you dismissed part-way, replays one you
+    // finished, and starts one for an account that never had it.
+    const neverStarted = !state.dismissed && !state.sampleBoardId && state.completedSteps.length === 0;
+    const finished = state.completedSteps.length >= ONBOARDING_STEPS.length;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate?.();
+          showChecklist();
+        }}
+        className="mx-2 mb-2 rounded-lg px-2 py-1.5 text-left text-xs text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
+      >
+        {neverStarted ? "Take the getting started guide" : finished ? "Replay the getting started guide" : "Show getting started guide"}
+      </button>
+    );
+  }
 
   const done = state.completedSteps.length;
   const total = ONBOARDING_STEPS.length;

@@ -473,7 +473,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "The Getting started checklist",
     keywords: ["getting", "started", "checklist", "tutorial", "onboarding", "welcome", "sample", "tour", "guide"],
     answer:
-      "New accounts get a welcome workspace and a Getting started checklist at the bottom of the sidebar. Click any step and Boardwright highlights exactly where to click, or choose Guide me through it to be walked through every step. Steps tick off when you actually do them, and you can dismiss the checklist with the X.",
+      "New accounts get a welcome workspace and a Getting started checklist at the bottom of the sidebar. Click any step and Boardwright highlights exactly where to click, or choose Guide me through it to be walked through every step. Steps tick off when you actually do them, and you can dismiss the checklist with the X. If you dismiss it by mistake, choose Undo right away. Later, use the Show getting started guide link at the bottom of the sidebar (or search for it with Ctrl+K) to bring it back, or to start over once you've finished.",
   },
   {
     id: "same-name",
