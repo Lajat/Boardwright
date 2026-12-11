@@ -8,7 +8,7 @@ import { useActiveWorkspace } from "@/context/ActiveWorkspaceContext";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { apiFetch } from "@/lib/apiClient";
-import { getSocket } from "@/lib/socket";
+import { getSocket, joinWorkspaceRoom } from "@/lib/socket";
 import { SIDEBAR_SYNC_EVENT, type SidebarSyncDetail } from "@/lib/sidebarSync";
 import { APP_NAME } from "@/lib/constants";
 import { avatarColorFor, initialsFor } from "@/lib/avatar";
@@ -57,6 +57,34 @@ export function Sidebar() {
   const pathname = usePathname();
 
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+
+  // Stay subscribed to the live-update room of EVERY workspace listed here,
+  // not just the one whose page is open. Previously a board created, renamed
+  // or deleted in another workspace (by a teammate, or from another tab)
+  // never reached this sidebar, because only the page you were viewing
+  // joined that room. Counted joins (lib/socket.ts) mean those pages
+  // leaving a room on navigation can't cut this subscription off. Board
+  // guests have no workspace room to join (the server refuses it too).
+  const joinedRooms = useRef<Map<string, () => void>>(new Map());
+  useEffect(() => {
+    const wanted = new Set(workspaces.filter((ws) => !ws.isBoardGuest).map((ws) => ws.id));
+    for (const [id, leave] of joinedRooms.current) {
+      if (!wanted.has(id)) {
+        leave();
+        joinedRooms.current.delete(id);
+      }
+    }
+    for (const id of wanted) {
+      if (!joinedRooms.current.has(id)) joinedRooms.current.set(id, joinWorkspaceRoom(id));
+    }
+  }, [workspaces]);
+  useEffect(() => {
+    const rooms = joinedRooms.current;
+    return () => {
+      rooms.forEach((leave) => leave());
+      rooms.clear();
+    };
+  }, []);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
   const [workspaceQuery, setWorkspaceQuery] = useState("");
@@ -186,7 +214,9 @@ export function Sidebar() {
     }
 
     function handleWorkspaceUpdated(workspace: Workspace) {
-      setWorkspaces((prev) => prev.map((ws) => (ws.id === workspace.id ? workspace : ws)));
+      // Merge rather than replace: this payload has no myPermissions or
+      // memberPreview, and more of these events reach the sidebar now.
+      setWorkspaces((prev) => prev.map((ws) => (ws.id === workspace.id ? { ...ws, ...workspace } : ws)));
     }
 
     // Without this, a new board only ever shows up in whichever tab

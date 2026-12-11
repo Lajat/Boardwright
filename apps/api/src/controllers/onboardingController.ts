@@ -4,6 +4,7 @@ import { BoardModel } from "../models/Board";
 import { SocketEvents } from "@boardwright/shared-types";
 import { toOnboardingState, restartOnboarding } from "../lib/onboarding";
 import { toBoardResponse } from "./boardController";
+import { announceNewOwnedWorkspace } from "./workspaceController";
 
 /**
  * GET /onboarding
@@ -30,8 +31,11 @@ export async function dismissOnboarding(req: Request, res: Response) {
     { _id: req.userId, "onboarding.active": true },
     { $set: { "onboarding.active": false, "onboarding.dismissed": true } }
   );
-  const user = await UserModel.findById(req.userId);
-  res.json(toOnboardingState(user));
+  const state = toOnboardingState(await UserModel.findById(req.userId));
+  // Dismissing in one tab should hide the checklist in every other open tab
+  // and device too, not leave it showing until their next reload.
+  req.app.get("io").to(`user:${req.userId}`).emit(SocketEvents.ONBOARDING_UPDATED, state);
+  res.json(state);
 }
 
 /**
@@ -58,8 +62,13 @@ export async function restoreOnboarding(req: Request, res: Response) {
  */
 export async function restartOnboardingHandler(req: Request, res: Response) {
   const io = req.app.get("io");
-  const { state, createdBoardId } = await restartOnboarding(req.userId!);
+  const { state, createdBoardId, createdWorkspaceId } = await restartOnboarding(req.userId!);
   io.to(`user:${req.userId}`).emit(SocketEvents.ONBOARDING_UPDATED, state);
+
+  // A workspace created just now (the user owned none) has to reach the
+  // sidebar before its board can: same event the normal create-workspace
+  // request uses.
+  if (createdWorkspaceId) await announceNewOwnedWorkspace(io, createdWorkspaceId, req.userId!);
 
   // A recreated sample board should show up in the sidebar without a reload.
   if (createdBoardId) {
