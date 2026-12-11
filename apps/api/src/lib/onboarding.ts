@@ -173,7 +173,7 @@ export async function seedWelcomeWorkspace(userId: string, displayName?: string)
  */
 export async function restartOnboarding(
   userId: string
-): Promise<{ state: OnboardingState; createdBoardId?: string }> {
+): Promise<{ state: OnboardingState; createdBoardId?: string; createdWorkspaceId?: string }> {
   const user = await UserModel.findById(userId);
   if (!user) throw new Error("user not found");
 
@@ -188,18 +188,21 @@ export async function restartOnboarding(
   }
 
   let createdBoardId: string | undefined;
+  let createdWorkspaceId: string | undefined;
   if (!sampleBoardId) {
-    const home =
-      (await WorkspaceModel.findOne({ ownerId: userId }).sort({ createdAt: 1 })) ??
-      (await WorkspaceModel.create({
+    let home = await WorkspaceModel.findOne({ ownerId: userId }).sort({ createdAt: 1 });
+    if (!home) {
+      home = await WorkspaceModel.create({
         name: personalWorkspaceName(user.displayName),
         ownerId: userId,
         memberIds: [userId],
-      }));
+      });
+      createdWorkspaceId = home._id.toString();
+    }
     sampleBoardId = await createWelcomeBoard(home._id, userId);
     createdBoardId = sampleBoardId;
   }
 
   await activateOnboarding(userId, sampleBoardId);
-  return { state: toOnboardingState(await UserModel.findById(userId)), createdBoardId };
+  return { state: toOnboardingState(await UserModel.findById(userId)), createdBoardId, createdWorkspaceId };
 }

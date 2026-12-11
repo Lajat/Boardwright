@@ -45,6 +45,51 @@ export function getSocket(): Socket {
   return socket;
 }
 
+/** How many components currently want each workspace room. Rooms belong to the socket, not to a component, so they need counting. */
+const workspaceRoomCounts = new Map<string, number>();
+let reconnectHookedOn: Socket | null = null;
+
+/**
+ * Joins a workspace's live-update room and returns a function that gives it
+ * back. Reference-counted because a socket is in a room or it isn't: if the
+ * sidebar and the workspace page both want room X and the page leaves it
+ * when you navigate away, a plain "leave-workspace" would silently cut the
+ * sidebar off too. Here the room is only actually left when the last
+ * interested component lets go.
+ *
+ * Also re-joins every wanted room after a reconnect (rooms don't survive a
+ * dropped connection), so individual components no longer each need their
+ * own reconnect handler.
+ */
+export function joinWorkspaceRoom(workspaceId: string): () => void {
+  const s = getSocket();
+  if (reconnectHookedOn !== s) {
+    reconnectHookedOn = s;
+    s.on("connect", () => {
+      for (const id of workspaceRoomCounts.keys()) s.emit("join-workspace", id);
+    });
+  }
+
+  const count = workspaceRoomCounts.get(workspaceId) ?? 0;
+  workspaceRoomCounts.set(workspaceId, count + 1);
+  if (count === 0) s.emit("join-workspace", workspaceId);
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const next = (workspaceRoomCounts.get(workspaceId) ?? 1) - 1;
+    if (next <= 0) {
+      workspaceRoomCounts.delete(workspaceId);
+      // Uses the socket captured above, never getSocket(): releasing after a
+      // logout must not quietly open a brand-new connection.
+      s.emit("leave-workspace", workspaceId);
+    } else {
+      workspaceRoomCounts.set(workspaceId, next);
+    }
+  };
+}
+
 /**
  * Tears down the shared connection entirely — used on logout so a
  * subsequent login (possibly as a different user, on a shared device)
@@ -54,4 +99,6 @@ export function getSocket(): Socket {
 export function disconnectSocket() {
   socket?.disconnect();
   socket = null;
+  workspaceRoomCounts.clear();
+  reconnectHookedOn = null;
 }

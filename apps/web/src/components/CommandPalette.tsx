@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getSocket } from "@/lib/socket";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch, ApiError } from "@/lib/apiClient";
 import { useToast } from "@/components/ui/Toast";
@@ -11,6 +12,7 @@ import { sharedBy, workspaceTitle } from "@/lib/workspaceLabel";
 import { useGuide } from "@/context/GuideContext";
 import {
   HELP_ARTICLES,
+  SocketEvents,
   type AssistantAnswer,
   type AssistantStatus,
   type Board,
@@ -82,6 +84,29 @@ export function CommandPalette() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("open-command-palette", onOpenEvent);
     };
+  }, []);
+
+  // The workspace and board names it offers are cached between opens; any
+  // live change (a board created, renamed or deleted, a workspace renamed,
+  // access granted or lost) throws that cache away so the next open
+  // refetches instead of offering something stale or already deleted.
+  useEffect(() => {
+    const socket = getSocket();
+    const invalidate = () => {
+      loadedAt.current = 0;
+    };
+    const events = [
+      SocketEvents.BOARD_CREATED,
+      SocketEvents.BOARD_UPDATED,
+      SocketEvents.BOARD_DELETED,
+      SocketEvents.WORKSPACE_UPDATED,
+      SocketEvents.WORKSPACE_DELETED,
+      SocketEvents.MEMBER_ADDED,
+      SocketEvents.ACCESS_REVOKED,
+      SocketEvents.ACCESS_GRANTED,
+    ];
+    events.forEach((e) => socket.on(e, invalidate));
+    return () => events.forEach((e) => socket.off(e, invalidate));
   }, []);
 
   // On open: reset, remember where focus was, focus the input, and (re)load

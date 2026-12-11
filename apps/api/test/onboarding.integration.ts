@@ -124,6 +124,46 @@ async function run() {
   assert.strictEqual(res.status, 200, "dismissing twice should be a harmless no-op");
   console.log("✓ dismiss hides the checklist and is idempotent");
 
+  // restore (undo a dismiss): progress is kept
+  res = await api("/onboarding/restore", { method: "POST" });
+  assert.strictEqual(res.status, 200);
+  state = await res.json();
+  assert.strictEqual(state.active, true, "restore should bring the checklist back");
+  assert.strictEqual(state.dismissed, false);
+  assert.strictEqual(state.completedSteps.length, 4, "restore keeps the progress that was made");
+  console.log("✓ restore brings a dismissed checklist back with its progress");
+
+  // restart: clears progress, reuses the sample board, and steps can complete again
+  res = await api("/onboarding/restart", { method: "POST" });
+  assert.strictEqual(res.status, 200);
+  state = await res.json();
+  assert.deepStrictEqual(state.completedSteps, []);
+  assert.strictEqual(state.active, true);
+  assert.strictEqual(state.sampleBoardId, sample.id, "the existing sample board is reused");
+  await api(`/lists/${lists[0].id}/cards`, { method: "POST", body: JSON.stringify({ title: "Second time around" }) });
+  await waitForStep("add_card");
+  console.log("✓ restart clears progress, and steps can be completed again");
+
+  // restart recreates a sample board that was deleted
+  res = await api(`/boards/${sample.id}`, { method: "DELETE" });
+  assert.strictEqual(res.status, 200, "owner can delete the sample board");
+  state = await (await api("/onboarding/restart", { method: "POST" })).json();
+  assert.ok(state.sampleBoardId && state.sampleBoardId !== sample.id, "a new sample board should be created");
+  res = await api(`/boards/${state.sampleBoardId}`);
+  assert.strictEqual(res.status, 200, "the new sample board should exist");
+  console.log("✓ restart recreates the sample board if it was deleted");
+
+  // restart for someone who owns no workspace at all gets a fresh personal one
+  res = await api(`/workspaces/${workspaceId}`, { method: "DELETE" });
+  assert.ok(res.ok, `owner can delete their workspace, got ${res.status}`);
+  state = await (await api("/onboarding/restart", { method: "POST" })).json();
+  const afterWorkspaces = (await (await api("/workspaces")).json()).items;
+  assert.strictEqual(afterWorkspaces.length, 1, "a new personal workspace should have been created");
+  assert.strictEqual(afterWorkspaces[0].name, "Onboarding's Workspace");
+  res = await api(`/boards/${state.sampleBoardId}`);
+  assert.strictEqual(res.status, 200, "the sample board should live in the new workspace");
+  console.log("✓ restart creates a personal workspace when the user owns none");
+
   console.log("\nAll onboarding tests passed.");
 }
 

@@ -21,7 +21,7 @@ import { useActiveWorkspace } from "@/context/ActiveWorkspaceContext";
 import { useToast } from "@/components/ui/Toast";
 import { apiFetch, ApiError } from "@/lib/apiClient";
 import { publishSidebarSync } from "@/lib/sidebarSync";
-import { getSocket } from "@/lib/socket";
+import { getSocket, joinWorkspaceRoom } from "@/lib/socket";
 import { GUEST_PERMISSION_PRESETS, detectGuestPreset, detectWorkspacePreset } from "@/lib/permissionPresets";
 import { BoardColumn } from "@/components/BoardColumn";
 import { TaskCardView } from "@/components/TaskCard";
@@ -373,11 +373,9 @@ export default function BoardPage() {
     if (!board?.workspaceId || !accessToken) return;
     const socket = getSocket();
     const workspaceId = board.workspaceId;
-    if (!workspace?.isBoardGuest) socket.emit("join-workspace", workspaceId);
-    function rejoinWorkspaceOnReconnect() {
-      if (!workspace?.isBoardGuest) socket.emit("join-workspace", workspaceId);
-    }
-    socket.on("connect", rejoinWorkspaceOnReconnect);
+    // Counted join (see lib/socket.ts): the sidebar may hold this same room
+    // open, and a reconnect re-joins it for us.
+    const leaveRoom = workspace?.isBoardGuest ? () => {} : joinWorkspaceRoom(workspaceId);
 
     function handleBoardUpdated(updated: Board) {
       if (updated.id !== boardId) return;
@@ -485,8 +483,7 @@ export default function BoardPage() {
     socket.on(SocketEvents.BOARD_GUEST_REMOVED, handleBoardGuestRemoved);
 
     return () => {
-      if (!workspace?.isBoardGuest) socket.emit("leave-workspace", workspaceId);
-      socket.off("connect", rejoinWorkspaceOnReconnect);
+      leaveRoom();
       socket.off(SocketEvents.BOARD_UPDATED, handleBoardUpdated);
       socket.off(SocketEvents.BOARD_DELETED, handleBoardDeleted);
       socket.off(SocketEvents.WORKSPACE_DELETED, handleWorkspaceDeleted);

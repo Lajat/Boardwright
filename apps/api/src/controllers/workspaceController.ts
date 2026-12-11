@@ -725,3 +725,24 @@ export async function joinViaInviteLink(req: Request, res: Response) {
 
   res.json({ workspace: workspaceResponse, member, alreadyMember });
 }
+
+/**
+ * Tells the owner's open tabs about a workspace that was created for them
+ * outside the normal "create workspace" request (the onboarding restart,
+ * when they owned none), through the same MEMBER_ADDED event createWorkspace
+ * uses, so the sidebar and workspaces grid add it live instead of after a
+ * reload.
+ */
+export async function announceNewOwnedWorkspace(io: any, workspaceId: string, ownerId: string): Promise<void> {
+  const [workspace, owner] = await Promise.all([WorkspaceModel.findById(workspaceId), UserModel.findById(ownerId)]);
+  if (!workspace || !owner) return;
+  const workspaceResponse = {
+    ...toWorkspaceResponse(workspace, [toMemberPreview(owner)], owner.displayName),
+    myPermissions: getMemberPermissions(workspace, ownerId)!,
+  };
+  io.to(`user:${ownerId}`).emit(SocketEvents.MEMBER_ADDED, {
+    workspaceId: workspace.id,
+    member: toMemberResponse(owner, workspace),
+    workspace: workspaceResponse,
+  });
+}
